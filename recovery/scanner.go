@@ -172,11 +172,11 @@ func (s *Scanner) Scan() (*Result, error) {
 				restLen := totalLen - record.HeaderSize
 				restBuf, err := seg.ReadAt(offset+record.HeaderSize, restLen)
 				if err == io.EOF || len(restBuf) != restLen {
-					if idx == len(segFiles)-1 {
-						result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
-						break
+					result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
+					if idx != len(segFiles)-1 {
+						recCount++
 					}
-					return nil, &CorruptError{Kind: ErrIncomplete, Segment: sf.number, Offset: offset, Reason: "incomplete record body"}
+					break
 				}
 				if err != nil {
 					return nil, err
