@@ -311,7 +311,7 @@ func (w *WAL) NewReader(fromLSN uint64) (*Reader, error) {
 	if w.closed {
 		return nil, errors.New("wal is closed")
 	}
-	upper := w.visibleLSN
+	upper := w.nextLSN - 1
 	if fromLSN > upper {
 		return nil, fmt.Errorf("fromLSN %d exceeds visible upper bound %d", fromLSN, upper)
 	}
@@ -403,6 +403,9 @@ func (r *Reader) Next() (record.Record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if visible := r.wal.VisibleLSN(); visible > r.upper {
+		r.upper = visible
+	}
 	if r.pos > r.upper {
 		return record.Record{}, io.EOF
 	}
