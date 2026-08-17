@@ -261,7 +261,7 @@ func (w *WAL) rotate() error {
 	if len(w.segments) > 0 {
 		newNum = w.segments[len(w.segments)-1].Number() + 1
 	}
-	newSeg, err := segment.NewSegment(w.dir, newNum, w.nextLSN+1, w.opts.SegmentSize)
+	newSeg, err := segment.NewSegment(w.dir, newNum, w.nextLSN, w.opts.SegmentSize)
 	if err != nil {
 		return err
 	}
