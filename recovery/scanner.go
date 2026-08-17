@@ -172,10 +172,15 @@ func (s *Scanner) Scan() (*Result, error) {
 				restLen := totalLen - record.HeaderSize
 				restBuf, err := seg.ReadAt(offset+record.HeaderSize, restLen)
 				if err == io.EOF || len(restBuf) != restLen {
-					result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
+					// 头部完整但记录体不完整：写入中途崩溃或文件被截断。
+					// 只有物理最后一段才允许截断未确认的残缺尾部；
+					// 历史段（已关闭、其后还有更晚的段）出现不完整记录说明已落盘数据被损坏，
+					// 必须明确失败，且不得修改任何文件——既不能截断也不能继续恢复，
+					// 否则中间 LSN 会被悄悄丢弃。
 					if idx != len(segFiles)-1 {
-						recCount++
+						return nil, &CorruptError{Kind: ErrIncomplete, Segment: sf.number, Offset: offset, Reason: "incomplete record body in non-final segment"}
 					}
+					result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
 					break
 				}
 				if err != nil {
