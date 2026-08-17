@@ -261,7 +261,9 @@ func (w *WAL) rotate() error {
 	if len(w.segments) > 0 {
 		newNum = w.segments[len(w.segments)-1].Number() + 1
 	}
-	newSeg, err := segment.NewSegment(w.dir, newNum, w.nextLSN+1, w.opts.SegmentSize)
+	// 新段从下一个连续 LSN 开始，避免轮转制造空洞。
+	// w.nextLSN 是下一条要分配的 LSN，直接作为新段起始 LSN。
+	newSeg, err := segment.NewSegment(w.dir, newNum, w.nextLSN, w.opts.SegmentSize)
 	if err != nil {
 		return err
 	}
