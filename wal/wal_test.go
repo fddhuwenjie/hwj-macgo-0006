@@ -195,3 +195,50 @@ func TestSyncManualMode(t *testing.T) {
 		t.Fatalf("CurrentLSN = %d, want 0", w.CurrentLSN())
 	}
 }
+
+func TestRotationKeepsLSNContinuousAcrossReopen(t *testing.T) {
+	dir := t.TempDir()
+	w, err := Open(dir, Options{SegmentSize: 40, SyncMode: SyncAlways})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := w.AppendBatch([]record.Record{record.NewRecord(record.RecordData, 1, []byte("first"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := w.AppendBatch([]record.Record{record.NewRecord(record.RecordData, 1, []byte("second"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stats := w.Stats()
+	if err := w.active.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.active.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w.closed = true
+
+	reopened, openErr := Open(dir, Options{SegmentSize: 40, SyncMode: SyncAlways})
+	if reopened != nil {
+		defer reopened.Close()
+	}
+	if first != 0 || second != 1 || stats.LastLSN != 1 || stats.Segments != 2 {
+		t.Fatalf("rotation state: first=%d second=%d stats=%+v, want consecutive LSNs 0 and 1 across two segments", first, second, stats)
+	}
+	if openErr != nil {
+		t.Fatalf("reopen after valid rotation: %v", openErr)
+	}
+
+	var payloads []string
+	if err := reopened.Replay(0, func(rec record.Record) error {
+		payloads = append(payloads, string(rec.Payload))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(payloads) != 2 || payloads[0] != "first" || payloads[1] != "second" {
+		t.Fatalf("replayed payloads = %v", payloads)
+	}
+}
