@@ -168,16 +168,16 @@ func (s *Scanner) Scan() (*Result, error) {
 			recordBuf := make([]byte, totalLen)
 			copy(recordBuf, headBuf)
 			// 已经读了头部，继续读剩余部分
-			if totalLen > record.HeaderSize {
-				restLen := totalLen - record.HeaderSize
-				restBuf, err := seg.ReadAt(offset+record.HeaderSize, restLen)
-				if err == io.EOF || len(restBuf) != restLen {
-					result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
-					if idx != len(segFiles)-1 {
-						recCount++
+				if totalLen > record.HeaderSize {
+					restLen := totalLen - record.HeaderSize
+					restBuf, err := seg.ReadAt(offset+record.HeaderSize, restLen)
+					if err == io.EOF || len(restBuf) != restLen {
+						if idx == len(segFiles)-1 {
+							result.TailTruncate = &TailTruncateInfo{Segment: sf.number, Offset: offset}
+							break
+						}
+						return nil, &CorruptError{Kind: ErrIncomplete, Segment: sf.number, Offset: offset, Reason: "incomplete record body"}
 					}
-					break
-				}
 				if err != nil {
 					return nil, err
 				}

@@ -88,6 +88,11 @@ func Open(dir string, opts Options) (*WAL, error) {
 		if err != nil {
 			return nil, err
 		}
+		// 重新扫描更新结果
+		result, err = scanner.Scan()
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// 重建段列表和状态
